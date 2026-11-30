@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OnboardingStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum CardPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id                    String               @id @default(cuid())
+  fullName              String
+  email                 String               @unique
+  passwordHash          String
+  profileImageUrl       String?
+  onboardingStatus      OnboardingStatus     @default(NOT_STARTED)
+  onboardingCurrentStep Int                  @default(0)
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  sessions              Session[]
+  passwordResetTokens   PasswordResetToken[]
+  boards                Board[]
+  inboxTasks            InboxTask[]
+}
+
+model Board {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  background  String   @default("")
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  lists       List[]
+
+  @@index([ownerId, createdAt, id])
+}
+
+model List {
+  id        String   @id @default(cuid())
+  name      String
+  boardId   String
+  position  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards     Card[]
+
+  @@unique([boardId, position])
+}
+
+model InboxTask {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt, id])
+}
+
+model Card {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  listId      String
+  position    Int
+  priority    CardPriority?
+  dueDate     DateTime?     @db.Date
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  list        List          @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, position, id])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuthAttempt {
+  identityHash    String   @id
+  attemptCount    Int      @default(0)
+  windowStartedAt DateTime @default(now())
+
+  @@index([windowStartedAt])
+}
